@@ -141,7 +141,7 @@
             <!-- 신청일 및 상태 요약 -->
             <div class="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
               <span class="flex items-center gap-1">
-                <i class="fa-regular fa-calendar-check text-slate-400"></i> 신청일: <strong class="text-slate-700 font-semibold">2026.10.08</strong>
+                <i class="fa-regular fa-calendar-check text-slate-400"></i> 신청일: <strong id="text-applied-date" class="text-slate-700 font-semibold">-</strong>
               </span>
               <span id="text-status-summary" class="font-bold text-amber-600">답변 대기 중</span>
             </div>
@@ -233,7 +233,7 @@
                   답변이 성공적으로 전달되었습니다! 학생이 등록된 선배님의 답변을 확인하고 실무 취업 준비에 큰 도움을 받게 됩니다.
                 </p>
                 <div class="pt-2 text-xs text-emerald-700 font-semibold">
-                  제출 완료 일시: <span id="completed-date-time">2026.10.08 15:30</span>
+                  제출 완료 일시: <span id="completed-date-time">-</span>
                 </div>
               </div>
             </div>
@@ -539,10 +539,14 @@
         activeRequestId = target.id;
         window.currentActiveTarget = target;
 
-        // D-Day 마감일 계산 (신청일 기준)
-        if (target.appliedAt) {
-          const cleanDate = target.appliedAt.replace(/[^0-9.]/g, '');
-          initDdayCalculation(cleanDate || '2026.10.08');
+        // 신청일 표시 및 D-Day 마감일 계산 (실제 신청일 기준)
+        const cleanDate = extractAppliedDateStr(target);
+        const appliedDateEl = document.getElementById('text-applied-date');
+        if (appliedDateEl) {
+          appliedDateEl.textContent = cleanDate || '-';
+        }
+        if (cleanDate) {
+          initDdayCalculation(cleanDate);
         }
 
         // Header mentor profile match
@@ -619,6 +623,30 @@
           setupRejectedModeUI(target);
         }
       }
+    }
+
+    // 요청 객체에서 실제 신청일(YYYY.MM.DD) 추출
+    function extractAppliedDateStr(target) {
+      if (!target) return '';
+      const raw = target.appliedAt || target.applied_at || target.created_at || '';
+      if (!raw) return '';
+      if (typeof raw === 'string' && raw.includes('T')) {
+        const parsed = new Date(raw);
+        if (!isNaN(parsed.getTime())) {
+          return `${parsed.getFullYear()}.${String(parsed.getMonth() + 1).padStart(2, '0')}.${String(parsed.getDate()).padStart(2, '0')}`;
+        }
+      }
+      if (typeof raw === 'string') {
+        const match = raw.match(/(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})/);
+        if (match) {
+          return `${match[1]}.${String(match[2]).padStart(2, '0')}.${String(match[3]).padStart(2, '0')}`;
+        }
+      }
+      const parsed = new Date(raw);
+      if (!isNaN(parsed.getTime())) {
+        return `${parsed.getFullYear()}.${String(parsed.getMonth() + 1).padStart(2, '0')}.${String(parsed.getDate()).padStart(2, '0')}`;
+      }
+      return '';
     }
 
     // 신청일 기준 7일 마감 기한 D-Day 계산 함수

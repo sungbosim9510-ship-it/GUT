@@ -451,6 +451,74 @@ async function dbSyncPendingLocalRequests(localItems, liveItems) {
 }
 
 /**
+ * 4-2. 1:1 멘토링 요청(질문) 수정 (학생 본인 글 수정)
+ */
+async function dbUpdateRequest(requestId, updateData) {
+  if (!requestId) throw new Error('수정할 요청 ID가 없습니다.');
+
+  const payload = {};
+  if (updateData.mentorId !== undefined) payload.mentor_id = Number(updateData.mentorId);
+  if (updateData.effort !== undefined) payload.effort = updateData.effort;
+  if (updateData.q1 !== undefined) payload.q1 = updateData.q1;
+  if (updateData.q2 !== undefined) payload.q2 = updateData.q2;
+
+  try {
+    const res = await directSupabaseFetch(`mentoring_requests?id=eq.${encodeURIComponent(requestId)}`, {
+      method: 'PATCH',
+      body: payload,
+      timeoutMs: 6000,
+      retries: 1
+    });
+    return Array.isArray(res) ? res[0] : payload;
+  } catch (e) {
+    console.warn('[Supabase] directFetch update 실패, client 시도:', e);
+    const client = getSupabase();
+    if (client) {
+      const res = await client
+        .from('mentoring_requests')
+        .update(payload)
+        .eq('id', requestId)
+        .select();
+      if (!res.error && res.data) {
+        return res.data[0];
+      }
+      if (res.error) throw res.error;
+    }
+    throw e;
+  }
+}
+
+/**
+ * 4-3. 1:1 멘토링 요청(질문) 삭제 (학생 본인 글 삭제)
+ */
+async function dbDeleteRequest(requestId) {
+  if (!requestId) throw new Error('삭제할 요청 ID가 없습니다.');
+
+  try {
+    await directSupabaseFetch(`mentoring_requests?id=eq.${encodeURIComponent(requestId)}`, {
+      method: 'DELETE',
+      timeoutMs: 6000,
+      retries: 1
+    });
+    return true;
+  } catch (e) {
+    console.warn('[Supabase] directFetch delete 실패, client 시도:', e);
+    const client = getSupabase();
+    if (client) {
+      const res = await client
+        .from('mentoring_requests')
+        .delete()
+        .eq('id', requestId);
+      if (!res.error) {
+        return true;
+      }
+      throw res.error;
+    }
+    throw e;
+  }
+}
+
+/**
  * 5. 멘토 답변 임시 저장
  */
 async function dbSaveDraft(requestId, mentorId, draftData) {

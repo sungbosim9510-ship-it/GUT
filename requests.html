@@ -290,20 +290,20 @@
     </div>
   </footer>
 
-  <!-- ==================== MODAL: 멘토링 신청 글쓰기 모달 ==================== -->
+  <!-- ==================== MODAL: 멘토링 신청 글쓰기 / 수정 모달 ==================== -->
   <div id="apply-modal" onclick="if(event.target === this) closeApplyModal()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
-      <button onclick="closeApplyModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
+      <button onclick="closeApplyModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer">
         <i class="fa-solid fa-xmark text-xl"></i>
       </button>
 
       <div class="flex items-center gap-3 mb-5">
-        <div class="w-10 h-10 rounded-full bg-red-100 text-[#C30034] flex items-center justify-center font-bold text-lg shrink-0">
+        <div id="apply-modal-icon" class="w-10 h-10 rounded-full bg-red-100 text-[#C30034] flex items-center justify-center font-bold text-lg shrink-0">
           <i class="fa-solid fa-paper-plane"></i>
         </div>
         <div>
-          <h3 class="text-lg font-bold text-slate-900">1:1 멘토링 질문 작성</h3>
-          <p class="text-xs text-slate-500 font-medium">멘토 선배님을 선택하고 정성스러운 질문을 남겨주세요.</p>
+          <h3 id="apply-modal-title" class="text-lg font-bold text-slate-900">1:1 멘토링 질문 작성</h3>
+          <p id="apply-modal-subtitle" class="text-xs text-slate-500 font-medium">멘토 선배님을 선택하고 정성스러운 질문을 남겨주세요.</p>
         </div>
       </div>
 
@@ -311,12 +311,15 @@
         <!-- 멘토 선택 드롭다운 -->
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">질문할 동문 선배 선택 <span class="text-red-500">*</span></label>
-          <select id="modal-select-mentor" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#C30034] bg-white">
+          <select id="modal-select-mentor" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#C30034] bg-white disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
             <option value="1">양동훈 선배 (SK하이닉스 · Maintenance)</option>
             <option value="2">박성용 선배 (현대위아 · 등속생산팀 가공3반)</option>
             <option value="3">황문재 선배 (한화에어로스페이스 · 협력사품질1팀)</option>
             <option value="4">김종민 선배 (부산도시가스 · 안전관리실)</option>
           </select>
+          <p id="apply-mentor-lock-hint" class="hidden text-[11px] text-amber-700 mt-1.5 font-medium flex items-center gap-1">
+            <i class="fa-solid fa-circle-info"></i> 이미 선배님의 답변이 완료된 질문은 담당 멘토를 변경할 수 없습니다.
+          </p>
         </div>
 
         <!-- 1. 현재 상황 및 시도한 노력 (50자 이상 필수) -->
@@ -353,31 +356,31 @@
           <div class="space-y-3">
             <div>
               <span class="text-[11px] font-bold text-slate-500 block mb-1">질문 1 (필수)</span>
-              <input 
-                type="text" 
+              <textarea 
                 id="apply-input-q1" 
                 required 
+                rows="2"
                 placeholder="예: 실무 면접 시 자격증과 교내 실습 경험 중 어느 부분이 더 중요하게 평가되나요?" 
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#C30034]"
-              >
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#C30034] leading-relaxed"
+              ></textarea>
             </div>
             <div>
               <span class="text-[11px] font-bold text-slate-500 block mb-1">질문 2 (선택)</span>
-              <input 
-                type="text" 
+              <textarea 
                 id="apply-input-q2" 
+                rows="2"
                 placeholder="예: 취업 준비 기간 슬럼프 극복 및 멘탈 관리 팁이 궁금합니다." 
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#C30034]"
-              >
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#C30034] leading-relaxed"
+              ></textarea>
             </div>
           </div>
         </div>
 
         <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
-          <button type="button" onclick="closeApplyModal()" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold text-sm">
+          <button type="button" onclick="closeApplyModal()" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold text-sm cursor-pointer">
             취소
           </button>
-          <button type="submit" class="px-6 py-2.5 bg-[#C30034] hover:bg-[#A3002B] text-white font-bold text-sm rounded-xl shadow-md transition">
+          <button id="apply-submit-btn" type="submit" class="px-6 py-2.5 bg-[#C30034] hover:bg-[#A3002B] text-white font-bold text-sm rounded-xl shadow-md transition cursor-pointer">
             멘토링 신청 완료
           </button>
         </div>
@@ -604,7 +607,7 @@
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2">
             <span id="detail-modal-mentor-name" class="font-extrabold text-slate-900 text-sm sm:text-base">양동훈 멘토</span>
-            <span id="detail-modal-answer-date" class="text-xs text-slate-400">2026.10.13</span>
+            <span id="detail-modal-answer-date" class="text-xs text-slate-400">-</span>
           </div>
           <p id="detail-modal-mentor-role" class="text-xs text-slate-600 truncate">SK하이닉스 · Maintenance (설비보전)</p>
         </div>
@@ -680,6 +683,58 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: 학생 작성 글 삭제 확인 모달 ==================== -->
+  <div id="delete-confirm-modal" onclick="if(event.target === this) closeDeleteConfirmModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative">
+      <button type="button" onclick="closeDeleteConfirmModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer">
+        <i class="fa-solid fa-xmark text-xl"></i>
+      </button>
+
+      <div class="flex items-center gap-3.5 mb-4">
+        <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl shrink-0 font-bold border border-rose-100">
+          <i class="fa-solid fa-trash-can"></i>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">멘토링 질문 삭제</h3>
+          <span class="text-xs text-slate-400">삭제된 글은 복구할 수 없습니다</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4 space-y-1.5">
+        <p class="text-xs font-bold text-slate-500" id="delete-modal-mentor-info">To. 멘토 선배</p>
+        <p class="text-xs sm:text-sm text-slate-800 font-semibold leading-relaxed line-clamp-3" id="delete-modal-q1-preview"></p>
+      </div>
+
+      <div id="delete-modal-completed-warning" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 mb-4 text-xs text-rose-800 leading-relaxed flex items-start gap-2">
+        <i class="fa-solid fa-triangle-exclamation text-rose-500 mt-0.5 shrink-0"></i>
+        <span>선배님의 답변이 이미 등록된 질문입니다. 삭제하시면 선배님의 답변도 함께 삭제되며 복구할 수 없습니다.</span>
+      </div>
+
+      <p class="text-xs text-slate-600 mb-5 leading-relaxed">
+        선택하신 1:1 멘토링 질문을 정말 삭제하시겠습니까?
+      </p>
+
+      <div class="flex gap-3">
+        <button 
+          type="button" 
+          onclick="closeDeleteConfirmModal()" 
+          class="w-1/2 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-100 transition cursor-pointer"
+        >
+          취소
+        </button>
+        <button 
+          type="button" 
+          id="btn-confirm-delete-request"
+          onclick="executeDeleteRequest()" 
+          class="w-1/2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-md transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+        >
+          <i class="fa-solid fa-trash-can"></i>
+          <span>삭제하기</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-medium hidden items-center gap-3 z-50 border border-slate-700">
     <i class="fa-solid fa-circle-check text-green-400 text-lg"></i>
@@ -729,6 +784,17 @@
     let selectedStatusFilter = 'ALL';
     let searchQuery = '';
     let currentUser = null;
+    let editingRequestId = null;
+    let deletingRequestId = null;
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     async function initPage() {
       checkAuth();
@@ -1336,19 +1402,58 @@
               </div>
             </div>
 
+            <!-- 학생의 고민 및 현재 상황 -->
+            ${req.effort ? `
+              <div class="mb-3.5 bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                <div class="text-[11px] font-bold text-slate-500 mb-1 flex items-center gap-1.5">
+                  <i class="fa-solid fa-comment-dots text-slate-400"></i>
+                  <span>학생의 고민 및 현재 상황</span>
+                </div>
+                <p class="whitespace-pre-line text-slate-700 font-normal">${escapeHtml(req.effort)}</p>
+              </div>
+            ` : ''}
+
             <!-- Questions -->
             <div class="space-y-2 text-xs sm:text-sm">
               <div class="flex items-start gap-2.5">
                 <span class="shrink-0 px-2 py-0.5 bg-red-100 text-[#C30034] rounded-md text-[10px] font-extrabold mt-0.5">Q1</span>
-                <p class="font-semibold text-slate-800 leading-snug">${req.q1 || '질문 내용이 없습니다.'}</p>
+                <p class="font-semibold text-slate-800 leading-snug whitespace-pre-line">${escapeHtml(req.q1 || '질문 내용이 없습니다.')}</p>
               </div>
               ${req.q2 ? `
                 <div class="flex items-start gap-2.5">
                   <span class="shrink-0 px-2 py-0.5 bg-blue-100 text-[#4587A3] rounded-md text-[10px] font-extrabold mt-0.5">Q2</span>
-                  <p class="font-semibold text-slate-800 leading-snug">${req.q2}</p>
+                  <p class="font-semibold text-slate-800 leading-snug whitespace-pre-line">${escapeHtml(req.q2)}</p>
                 </div>
               ` : ''}
             </div>
+
+            <!-- Student Management Action (학생 본인 작성 글 수정/삭제 버튼 노출) -->
+            ${isMyRequest ? `
+              <div class="mt-4 pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-indigo-50/40 p-3 rounded-xl border border-indigo-100">
+                <div class="text-xs text-slate-600">
+                  <span class="font-bold text-indigo-700"><i class="fa-solid fa-user-pen"></i> 내 질문 관리:</span>
+                  ${isCompleted ? '답변이 완료된 글입니다. 고민·질문 내용을 수정하거나 삭제할 수 있습니다.' : '작성하신 고민 및 현재 상황과 질문을 수정하거나 삭제할 수 있습니다.'}
+                </div>
+                <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <button
+                    type="button"
+                    onclick="openEditRequestModal('${escapeHtml(req.id)}')"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-white hover:bg-indigo-50 border border-indigo-200 transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  >
+                    <i class="fa-solid fa-pen-to-square"></i>
+                    <span>수정</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="openDeleteConfirmModal('${escapeHtml(req.id)}')"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-rose-600 bg-white hover:bg-rose-50 border border-rose-200 transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  >
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>삭제</span>
+                  </button>
+                </div>
+              </div>
+            ` : ''}
 
             <!-- Mentor Management Action (멘토 로그인 시 답변 작성/수정 버튼 노출) -->
             ${(currentUser && currentUser.role === 'mentor' && String(currentUser.mentorId || currentUser.id) === String(req.mentorId)) ? `
@@ -1482,10 +1587,31 @@
         alert('멘토링 질문 등록은 학생(멘티) 전용 기능입니다.\n학생 계정으로 로그인 후 이용해 주세요.');
         return;
       }
-      if (selectedMentorFilter !== 'ALL') {
-        const select = document.getElementById('modal-select-mentor');
-        if (select) select.value = selectedMentorFilter;
+
+      editingRequestId = null;
+
+      const titleEl = document.getElementById('apply-modal-title');
+      const subtitleEl = document.getElementById('apply-modal-subtitle');
+      const iconEl = document.getElementById('apply-modal-icon');
+      const submitBtn = document.getElementById('apply-submit-btn');
+      const mentorSelect = document.getElementById('modal-select-mentor');
+      const lockHint = document.getElementById('apply-mentor-lock-hint');
+
+      if (titleEl) titleEl.textContent = '1:1 멘토링 질문 작성';
+      if (subtitleEl) subtitleEl.textContent = '멘토 선배님을 선택하고 정성스러운 질문을 남겨주세요.';
+      if (iconEl) {
+        iconEl.className = 'w-10 h-10 rounded-full bg-red-100 text-[#C30034] flex items-center justify-center font-bold text-lg shrink-0';
+        iconEl.innerHTML = '<i class="fa-solid fa-paper-plane"></i>';
       }
+      if (submitBtn) submitBtn.textContent = '멘토링 신청 완료';
+      if (mentorSelect) {
+        mentorSelect.disabled = false;
+        if (selectedMentorFilter !== 'ALL') {
+          mentorSelect.value = selectedMentorFilter;
+        }
+      }
+      if (lockHint) lockHint.classList.add('hidden');
+
       document.getElementById('apply-input-effort').value = '';
       document.getElementById('apply-input-q1').value = '';
       document.getElementById('apply-input-q2').value = '';
@@ -1493,8 +1619,151 @@
       document.getElementById('apply-modal').classList.remove('hidden');
     }
 
+    function openEditRequestModal(id) {
+      if (!currentUser || currentUser.role !== 'mentee') {
+        alert('작성 글 수정은 학생(멘티) 본인 계정으로 로그인한 경우에만 가능합니다.');
+        return;
+      }
+
+      const target = myMentoringList.find(r => String(r.id) === String(id));
+      if (!target) {
+        alert('수정할 질문 정보를 찾을 수 없습니다.');
+        return;
+      }
+      if (!isMatchingUserRequest(target)) {
+        alert('본인이 작성한 글만 수정할 수 있습니다.');
+        return;
+      }
+
+      editingRequestId = target.id;
+
+      const titleEl = document.getElementById('apply-modal-title');
+      const subtitleEl = document.getElementById('apply-modal-subtitle');
+      const iconEl = document.getElementById('apply-modal-icon');
+      const submitBtn = document.getElementById('apply-submit-btn');
+      const mentorSelect = document.getElementById('modal-select-mentor');
+      const lockHint = document.getElementById('apply-mentor-lock-hint');
+
+      if (titleEl) titleEl.textContent = '1:1 멘토링 질문 수정';
+      if (subtitleEl) subtitleEl.textContent = '작성하신 고민 및 현재 상황과 핵심 질문을 수정할 수 있습니다.';
+      if (iconEl) {
+        iconEl.className = 'w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-lg shrink-0';
+        iconEl.innerHTML = '<i class="fa-solid fa-pen-to-square"></i>';
+      }
+      if (submitBtn) submitBtn.textContent = '수정 내용 저장';
+
+      if (mentorSelect) {
+        mentorSelect.value = String(target.mentorId);
+        const isLocked = target.status === 'completed';
+        mentorSelect.disabled = isLocked;
+        if (lockHint) {
+          if (isLocked) lockHint.classList.remove('hidden');
+          else lockHint.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('apply-input-effort').value = target.effort || '';
+      document.getElementById('apply-input-q1').value = target.q1 || '';
+      document.getElementById('apply-input-q2').value = target.q2 || '';
+      validateEffortInput();
+      document.getElementById('apply-modal').classList.remove('hidden');
+    }
+
     function closeApplyModal() {
+      editingRequestId = null;
+      const mentorSelect = document.getElementById('modal-select-mentor');
+      if (mentorSelect) mentorSelect.disabled = false;
+      const lockHint = document.getElementById('apply-mentor-lock-hint');
+      if (lockHint) lockHint.classList.add('hidden');
       document.getElementById('apply-modal').classList.add('hidden');
+    }
+
+    function openDeleteConfirmModal(id) {
+      if (!currentUser || currentUser.role !== 'mentee') {
+        alert('작성 글 삭제는 학생(멘티) 본인 계정으로 로그인한 경우에만 가능합니다.');
+        return;
+      }
+
+      const target = myMentoringList.find(r => String(r.id) === String(id));
+      if (!target) {
+        alert('삭제할 질문 정보를 찾을 수 없습니다.');
+        return;
+      }
+      if (!isMatchingUserRequest(target)) {
+        alert('본인이 작성한 글만 삭제할 수 있습니다.');
+        return;
+      }
+
+      deletingRequestId = target.id;
+
+      const mentorInfoEl = document.getElementById('delete-modal-mentor-info');
+      const q1PreviewEl = document.getElementById('delete-modal-q1-preview');
+      const completedWarnEl = document.getElementById('delete-modal-completed-warning');
+
+      const mentorObj = MENTORS.find(m => String(m.id) === String(target.mentorId));
+      const mentorName = target.mentorName || (mentorObj ? mentorObj.name : '동문');
+      const mentorCompany = target.mentorCompany || (mentorObj ? mentorObj.company : '');
+      if (mentorInfoEl) mentorInfoEl.textContent = `To. ${mentorName} 선배 (${mentorCompany}) · ${target.appliedAt || ''}`;
+      if (q1PreviewEl) q1PreviewEl.textContent = target.q1 || '(질문 내용 없음)';
+      if (completedWarnEl) {
+        if (target.status === 'completed') completedWarnEl.classList.remove('hidden');
+        else completedWarnEl.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('delete-confirm-modal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeDeleteConfirmModal() {
+      deletingRequestId = null;
+      const modal = document.getElementById('delete-confirm-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function executeDeleteRequest() {
+      if (!deletingRequestId || !currentUser || currentUser.role !== 'mentee') {
+        closeDeleteConfirmModal();
+        return;
+      }
+
+      const targetId = deletingRequestId;
+      const target = myMentoringList.find(r => String(r.id) === String(targetId));
+      if (!target || !isMatchingUserRequest(target)) {
+        alert('본인이 작성한 글만 삭제할 수 있습니다.');
+        closeDeleteConfirmModal();
+        return;
+      }
+
+      const confirmBtn = document.getElementById('btn-confirm-delete-request');
+      if (confirmBtn) confirmBtn.disabled = true;
+
+      let dbDeleted = false;
+      try {
+        if (target.unsyncedLocal) {
+          dbDeleted = true;
+        } else if (typeof dbDeleteRequest === 'function') {
+          await dbDeleteRequest(targetId);
+          dbDeleted = true;
+        }
+      } catch (err) {
+        console.warn('Supabase 요청 삭제 중 오류:', err);
+      } finally {
+        if (confirmBtn) confirmBtn.disabled = false;
+      }
+
+      if (!dbDeleted) {
+        const warningBanner = document.getElementById('db-status-warning-banner');
+        if (warningBanner) warningBanner.classList.remove('hidden');
+        alert('클라우드 데이터베이스 연결 오류로 삭제를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        return;
+      }
+
+      myMentoringList = myMentoringList.filter(r => String(r.id) !== String(targetId));
+      localStorage.setItem('yonam_mentoring_requests', JSON.stringify(myMentoringList));
+      closeDeleteConfirmModal();
+      renderRequests();
+      showToast('작성하신 멘토링 질문이 삭제되었습니다.');
+      loadRequests().catch(() => {});
     }
 
     function validateEffortInput() {
@@ -1530,7 +1799,8 @@
       const targetMentorId = Number(mentorSelect ? mentorSelect.value : 1);
       const mentorObj = MENTORS.find(m => m.id === targetMentorId) || MENTORS[0];
 
-      const len = effortEl ? effortEl.value.trim().length : 0;
+      const effortVal = effortEl ? effortEl.value.trim() : '';
+      const len = effortVal.length;
       if (len < 50) {
         validateEffortInput();
         if (effortEl) effortEl.focus();
@@ -1544,7 +1814,72 @@
         if (q1El) q1El.focus();
         return;
       }
+      const q2Val = q2El ? q2El.value.trim() : '';
 
+      // [수정 모드] 기존 학생 작성 글 수정 처리
+      if (editingRequestId) {
+        const currentEditId = editingRequestId;
+        const target = myMentoringList.find(r => String(r.id) === String(currentEditId));
+        if (!target || !isMatchingUserRequest(target)) {
+          alert('본인이 작성한 글만 수정할 수 있습니다.');
+          closeApplyModal();
+          return;
+        }
+
+        const effectiveMentorObj = target.status === 'completed'
+          ? (MENTORS.find(m => String(m.id) === String(target.mentorId)) || mentorObj)
+          : mentorObj;
+
+        target.mentorId = effectiveMentorObj.id;
+        target.mentorName = effectiveMentorObj.name;
+        target.mentorCompany = effectiveMentorObj.company;
+        target.mentorRole = effectiveMentorObj.role;
+        target.mentorAvatar = effectiveMentorObj.avatar;
+        target.effort = effortVal;
+        target.q1 = q1Val;
+        target.q2 = q2Val;
+
+        localStorage.setItem('yonam_mentoring_requests', JSON.stringify(myMentoringList));
+
+        if (selectedMentorFilter !== 'ALL' && String(selectedMentorFilter) !== String(effectiveMentorObj.id)) {
+          selectedMentorFilter = 'ALL';
+          renderMentorFilterChips();
+        }
+        renderRequests();
+        closeApplyModal();
+
+        let dbUpdated = false;
+        try {
+          if (target.unsyncedLocal && typeof dbCreateRequest === 'function') {
+            await dbCreateRequest(target);
+            target.unsyncedLocal = false;
+            localStorage.setItem('yonam_mentoring_requests', JSON.stringify(myMentoringList));
+            dbUpdated = true;
+          } else if (typeof dbUpdateRequest === 'function') {
+            await dbUpdateRequest(target.id, {
+              mentorId: effectiveMentorObj.id,
+              effort: effortVal,
+              q1: q1Val,
+              q2: q2Val
+            });
+            dbUpdated = true;
+          }
+        } catch (err) {
+          console.warn('Supabase 요청 수정 중 경고 (로컬 캐시 반영됨):', err);
+        }
+
+        if (dbUpdated) {
+          showToast('작성하신 멘토링 질문이 정상적으로 수정되었습니다!');
+          loadRequests().catch(() => {});
+        } else {
+          const warningBanner = document.getElementById('db-status-warning-banner');
+          if (warningBanner) warningBanner.classList.remove('hidden');
+          showToast('클라우드 DB 연결 오류로 현재 PC에만 수정 내용이 저장되었습니다.');
+        }
+        return;
+      }
+
+      // [신규 등록 모드]
       const today = new Date();
       const todayStr = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
 
@@ -1562,9 +1897,9 @@
         grade: '2학년',
         status: 'pending',
         appliedAt: `${todayStr} 접수`,
-        effort: effortEl.value.trim(),
+        effort: effortVal,
         q1: q1Val,
-        q2: q2El ? q2El.value.trim() : '',
+        q2: q2Val,
         answer: null,
         unsyncedLocal: true
       };
