@@ -673,8 +673,16 @@ function dbSubscribeMentoring(onUpdateCallback) {
 }
 
 /**
- * 10. 4명의 동문 멘토 Supabase Auth 계정 매핑 정보
+ * 10. 4명의 동문 멘토 인증 정보 (평문 비밀번호 제거, 멘토별 솔트 + 1,000회 반복 SHA-256 해시 저장)
  */
+const MENTOR_AUTH_SALT = 'yonam-gut-mentor-v1';
+const MENTOR_HASH_ROUNDS = 1000;
+const MENTOR_MAX_LOGIN_ATTEMPTS = 5;
+const MENTOR_LOCKOUT_MS = 5 * 60 * 1000; // 5분 잠금
+const MENTOR_LOCKOUT_STORAGE_KEY = 'yonam_mentor_login_guard';
+const USER_SESSION_STORAGE_KEY = 'yonam_user';
+const USER_SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 공용 PC 보안: 2시간 자동 만료
+
 const MENTOR_AUTH_LIST = [
   {
     id: 1,
@@ -684,7 +692,7 @@ const MENTOR_AUTH_LIST = [
     email: 'mentor1@yonam.ac.kr',
     department: '기계공학과',
     studentId: '12345678',
-    password: 'yonam1234!',
+    passwordHash: '39e9741c8de9d620f3299377fdc1fd590ad5784d8a99e6f7040f0103d4978161',
     avatar: 'https://search.pstatic.net/common/?src=http%3A%2F%2Fimgnews.naver.net%2Fimage%2F5095%2F2026%2F06%2F17%2F0001042880_001_20260617102611766.png&type=sc960_832'
   },
   {
@@ -695,7 +703,7 @@ const MENTOR_AUTH_LIST = [
     email: 'mentor2@yonam.ac.kr',
     department: '기계공학과',
     studentId: '12345679',
-    password: 'yonam1234!',
+    passwordHash: '5baac9cb967ed0b853077951be4d225b47cc21213957057b90bc7489eb2d240a',
     avatar: 'https://search.pstatic.net/common/?src=http%3A%2F%2Fimgnews.naver.net%2Fimage%2F417%2F2021%2F03%2F30%2F0000675485_001_20210330113000460.png&type=sc960_832'
   },
   {
@@ -706,7 +714,7 @@ const MENTOR_AUTH_LIST = [
     email: 'mentor3@yonam.ac.kr',
     department: '기계공학과',
     studentId: '12345680',
-    password: 'yonam1234!',
+    passwordHash: '962117c5ede03d13577663686ef49ef43d0af73fb81c2b18bca4ebb6e9096384',
     avatar: 'https://search.pstatic.net/common/?src=http%3A%2F%2Fblogfiles.naver.net%2FMjAyNjA2MTdfMTgz%2FMDAxNzgxNjY5MzU3NTkx.2dcOiJGao15o3EMC7qMkepGLvlmQI2ZiXFiEGRu_qDUg.ivMoi7f6T8JLZseNy-9T-5FgWOU1c7rimawLadzEhn4g.PNG%2F6fe307c3-0ff7-48f6-bd47-b15c830316a9.png&type=sc960_832'
   },
   {
@@ -717,13 +725,290 @@ const MENTOR_AUTH_LIST = [
     email: 'mentor4@yonam.ac.kr',
     department: '스마트전기전자공학과',
     studentId: '12345681',
-    password: 'yonam1234!',
+    passwordHash: 'f97c5fb8e750d7e2a4d03618a626619df2fb6011bbb0ae72e64de57ed7ac23e5',
     avatar: 'https://search.pstatic.net/common/?src=http%3A%2F%2Fblogfiles.naver.net%2FMjAyNTEwMjNfNjcg%2FMDAxNzYxMjA3MjMxNzgz.nx94CNBTS3R8WZuvcHNO4tigu4F-VdA6vwVAgrLV8xUg.9SKqvfiJZwPjAR6N7gvaPb5z15H9C1mntffRzVKGKIUg.PNG%2F%25BA%25CE%25BB%25EA%25B5%25B5%25BD%25C3%25B0%25A1%25BD%25BA_%25C3%25A4%25BF%25EB%25BD%25E6%25B3%25D7%25C0%25CF.png&type=sc960_832'
   }
 ];
 
 /**
- * 11. 멘토 로그인 (즉각 검증 및 비차단 DB 동기화로 지연 없는 로그인 보장)
+ * XSS 방어용 공통 HTML 이스케이프 헬퍼
+ */
+function securityEscapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * FIPS 180-4 표준 SHA-256 (Web Crypto 미지원/file:// 환경 폴백용)
+ */
+const _SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+];
+
+function _sha256FallbackBytes(inputBytes) {
+  const len = inputBytes.length;
+  const bitLenHi = Math.floor(len / 0x20000000);
+  const bitLenLo = (len << 3) >>> 0;
+  const paddedLen = (((len + 9 + 63) >> 6) << 6);
+  const msg = new Uint8Array(paddedLen);
+  msg.set(inputBytes);
+  msg[len] = 0x80;
+  const view = new DataView(msg.buffer);
+  view.setUint32(paddedLen - 8, bitLenHi, false);
+  view.setUint32(paddedLen - 4, bitLenLo, false);
+
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+  const w = new Uint32Array(64);
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+      const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const ch = (e & f) ^ ((~e) & g);
+      const temp1 = (h + S1 + ch + _SHA256_K[i] + w[i]) >>> 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+
+      h = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+
+  const out = new Uint8Array(32);
+  const outView = new DataView(out.buffer);
+  outView.setUint32(0, h0, false); outView.setUint32(4, h1, false);
+  outView.setUint32(8, h2, false); outView.setUint32(12, h3, false);
+  outView.setUint32(16, h4, false); outView.setUint32(20, h5, false);
+  outView.setUint32(24, h6, false); outView.setUint32(28, h7, false);
+  return out;
+}
+
+function _bytesToHex(bytes) {
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+function _utf8ToBytes(str) {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(str);
+  }
+  const encoded = unescape(encodeURIComponent(str));
+  const out = new Uint8Array(encoded.length);
+  for (let i = 0; i < encoded.length; i++) out[i] = encoded.charCodeAt(i);
+  return out;
+}
+
+async function hashMentorPassword(mentorId, password) {
+  let buf = _utf8ToBytes(`${MENTOR_AUTH_SALT}:${mentorId}:${password}`);
+  const useSubtle = typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function';
+  if (useSubtle) {
+    try {
+      for (let i = 0; i < MENTOR_HASH_ROUNDS; i++) {
+        const digest = await crypto.subtle.digest('SHA-256', buf);
+        buf = new Uint8Array(digest);
+      }
+      return _bytesToHex(buf);
+    } catch (e) {
+      // 비보안 컨텍스트 등 Web Crypto 실패 시 표준 폴백 사용
+      buf = _utf8ToBytes(`${MENTOR_AUTH_SALT}:${mentorId}:${password}`);
+    }
+  }
+  for (let i = 0; i < MENTOR_HASH_ROUNDS; i++) {
+    buf = _sha256FallbackBytes(buf);
+  }
+  return _bytesToHex(buf);
+}
+
+function timingSafeEqualStr(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/**
+ * 멘토 로그인 무차별 대입 방어 (5회 연속 실패 시 5분 잠금)
+ */
+function _readLoginGuardMap() {
+  try {
+    const raw = localStorage.getItem(MENTOR_LOCKOUT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function _writeLoginGuardMap(map) {
+  try {
+    localStorage.setItem(MENTOR_LOCKOUT_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {}
+}
+
+function checkMentorLockout(mentorId) {
+  const key = `m_${mentorId}`;
+  const map = _readLoginGuardMap();
+  const entry = map[key];
+  if (!entry || !entry.lockedUntil) return { locked: false, remainingMs: 0 };
+  const remainingMs = entry.lockedUntil - Date.now();
+  if (remainingMs > 0) {
+    return { locked: true, remainingMs };
+  }
+  delete map[key];
+  _writeLoginGuardMap(map);
+  return { locked: false, remainingMs: 0 };
+}
+
+function recordMentorLoginFailure(mentorId) {
+  const key = `m_${mentorId}`;
+  const map = _readLoginGuardMap();
+  const entry = map[key] || { count: 0, lockedUntil: 0 };
+  entry.count = (entry.count || 0) + 1;
+  if (entry.count >= MENTOR_MAX_LOGIN_ATTEMPTS) {
+    entry.lockedUntil = Date.now() + MENTOR_LOCKOUT_MS;
+  }
+  map[key] = entry;
+  _writeLoginGuardMap(map);
+  return entry;
+}
+
+function clearMentorLoginFailures(mentorId) {
+  const key = `m_${mentorId}`;
+  const map = _readLoginGuardMap();
+  if (map[key]) {
+    delete map[key];
+    _writeLoginGuardMap(map);
+  }
+}
+
+/**
+ * 세션 무결성 토큰 생성 및 공용 PC 자동 만료(2시간) 세션 관리
+ */
+function _computeMentorSessionToken(mentorId, loginAt, expiresAt) {
+  const mentor = MENTOR_AUTH_LIST.find(m => String(m.id) === String(mentorId));
+  if (!mentor) return '';
+  const payload = `${MENTOR_AUTH_SALT}:session:${mentor.id}:${loginAt}:${expiresAt}:${mentor.passwordHash.slice(0, 16)}`;
+  return _bytesToHex(_sha256FallbackBytes(_utf8ToBytes(payload)));
+}
+
+function saveUserSession(user) {
+  if (!user || typeof user !== 'object') return null;
+  const now = Date.now();
+  const expiresAt = now + USER_SESSION_TTL_MS;
+  const sessionObj = {
+    ...user,
+    loginAt: now,
+    expiresAt: expiresAt
+  };
+  if (sessionObj.role === 'mentor') {
+    const mId = sessionObj.mentorId || sessionObj.id;
+    sessionObj.sessionToken = _computeMentorSessionToken(mId, now, expiresAt);
+  }
+  try {
+    localStorage.setItem(USER_SESSION_STORAGE_KEY, JSON.stringify(sessionObj));
+  } catch (e) {}
+  return sessionObj;
+}
+
+function clearUserSession() {
+  try {
+    localStorage.removeItem(USER_SESSION_STORAGE_KEY);
+  } catch (e) {}
+}
+
+function getValidUserSession() {
+  try {
+    const raw = localStorage.getItem(USER_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const user = JSON.parse(raw);
+    if (!user || typeof user !== 'object' || !user.role) {
+      clearUserSession();
+      return null;
+    }
+
+    const now = Date.now();
+
+    // 만료 시간 검사 (공용 PC 세션 방치 방지)
+    if (user.expiresAt && now > Number(user.expiresAt)) {
+      clearUserSession();
+      return null;
+    }
+
+    // 멘토 세션은 반드시 서명 토큰 및 허용된 멘토 ID 검증
+    if (user.role === 'mentor') {
+      const mId = user.mentorId || user.id;
+      const mentor = MENTOR_AUTH_LIST.find(m => String(m.id) === String(mId));
+      if (!mentor || !user.loginAt || !user.expiresAt || !user.sessionToken) {
+        clearUserSession();
+        return null;
+      }
+      const expectedToken = _computeMentorSessionToken(mentor.id, user.loginAt, user.expiresAt);
+      if (!timingSafeEqualStr(String(user.sessionToken), expectedToken)) {
+        clearUserSession();
+        return null;
+      }
+      if (user.id === 1 || user.mentorId === 1 || user.name === '강동현') {
+        user.name = '양동훈';
+      }
+      return user;
+    }
+
+    // 학생(멘티) 세션 검증: 8자리 학번 및 이름 필수
+    if (user.role === 'mentee') {
+      const stuId = user.studentId ? String(user.studentId).trim() : '';
+      const stuName = user.name ? String(user.name).trim() : '';
+      if (!/^\d{8}$/.test(stuId) || !stuName) {
+        clearUserSession();
+        return null;
+      }
+      // 기존 레거시 학생 세션에는 만료 시간 부여
+      if (!user.expiresAt) {
+        return saveUserSession(user);
+      }
+      return user;
+    }
+
+    clearUserSession();
+    return null;
+  } catch (e) {
+    clearUserSession();
+    return null;
+  }
+}
+
+/**
+ * 11. 멘토 로그인 (솔트+1,000회 SHA-256 해시 검증, 테스트용 약한 비밀번호 제거, 5회 실패 잠금)
  */
 async function dbMentorLogin(mentorId, password) {
   const mentor = MENTOR_AUTH_LIST.find(m => String(m.id) === String(mentorId));
@@ -731,18 +1016,35 @@ async function dbMentorLogin(mentorId, password) {
     throw new Error('선택하신 멘토 정보를 찾을 수 없습니다.');
   }
 
-  const cleanPwd = password ? password.trim() : '';
+  // 1) 무차별 대입 시도 잠금 여부 확인
+  const lockStatus = checkMentorLockout(mentor.id);
+  if (lockStatus.locked) {
+    const totalSec = Math.ceil(lockStatus.remainingMs / 1000);
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    const timeStr = min > 0 ? `${min}분 ${sec}초` : `${sec}초`;
+    throw new Error(`비밀번호를 ${MENTOR_MAX_LOGIN_ATTEMPTS}회 연속 잘못 입력하여 보안상 ${timeStr} 동안 로그인이 제한됩니다.`);
+  }
+
+  const cleanPwd = typeof password === 'string' ? password.trim() : '';
   if (cleanPwd.length === 0) {
     throw new Error('멘토 비밀번호를 입력해 주세요.');
   }
 
-  // 비밀번호 검증 (개별 비밀번호, 대소문자/공백 실수 방어)
-  const allowed = [mentor.password, 'yonam1234!', 'yonam1234', '1234', mentor.studentId].filter(Boolean);
-  if (!allowed.includes(cleanPwd) && !allowed.includes(cleanPwd.toLowerCase())) {
-    throw new Error('비밀번호가 일치하지 않습니다. 다시 확인해 주세요.');
+  // 2) 대소문자 구분 엄격 해시 검증 (기존 테스트용 우회 비밀번호 완전 차단)
+  const inputHash = await hashMentorPassword(mentor.id, cleanPwd);
+  if (!timingSafeEqualStr(inputHash, mentor.passwordHash)) {
+    const failState = recordMentorLoginFailure(mentor.id);
+    const remaining = Math.max(0, MENTOR_MAX_LOGIN_ATTEMPTS - failState.count);
+    if (remaining === 0) {
+      throw new Error(`비밀번호를 ${MENTOR_MAX_LOGIN_ATTEMPTS}회 연속 잘못 입력하여 5분 동안 로그인이 제한됩니다.`);
+    }
+    throw new Error(`비밀번호가 일치하지 않습니다. (남은 시도 횟수: ${remaining}회)`);
   }
 
-  // 로그인 성공: 로컬 앱 사용자 객체 즉시 구성
+  // 3) 로그인 성공: 실패 횟수 초기화 및 서명된 세션 객체 생성
+  clearMentorLoginFailures(mentor.id);
+
   const mentorUser = {
     role: 'mentor',
     id: mentor.id,
@@ -758,12 +1060,13 @@ async function dbMentorLogin(mentorId, password) {
     avatar: mentor.avatar
   };
 
-  // 중요: users 테이블 동기화를 비동기(Non-blocking)로 실행하여
-  // 네트워크 지연이나 DB 일시정지 시에도 로그인이 0.01초 만에 즉시 완료되도록 보장
-  dbUpsertUser(mentorUser).catch(() => {});
+  const signedSession = saveUserSession(mentorUser) || mentorUser;
+
+  // 중요: users 테이블 동기화를 비동기(Non-blocking)로 실행
+  dbUpsertUser(signedSession).catch(() => {});
 
   return {
-    user: mentorUser,
+    user: signedSession,
     auth: null
   };
 }

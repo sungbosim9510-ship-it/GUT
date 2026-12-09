@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
   <title>멘토링 요청 목록 - 연암공과대학교 커리어 멘토링</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -1104,13 +1105,14 @@
         const iId = item.studentId ? String(item.studentId).trim() : '';
         const uName = currentUser.name ? String(currentUser.name).trim().replace(/\s+/g, '') : '';
         const iName = item.studentName ? String(item.studentName).trim().replace(/\s+/g, '') : '';
-        return (uId && iId && uId === iId) || (uName && iName && uName === iName);
+        // 보안 강화: 학번과 이름이 모두 일치해야 본인 글로 인정 (타인 이름/학번 단독 도용 및 동명이인 열람·수정 차단)
+        return Boolean(uId && iId && uId === iId && uName && iName && uName === iName);
       }
       if (currentUser.role === 'mentor') {
         const mId = currentUser.mentorId || currentUser.id;
-        return mId && String(item.mentorId).trim() === String(mId).trim();
+        return Boolean(mId && String(item.mentorId).trim() === String(mId).trim());
       }
-      return true;
+      return false;
     }
 
     function getFilteredRequests() {
@@ -1250,6 +1252,7 @@
           const q1Ans = req.answer.q1 || (typeof req.answer === 'string' ? req.answer : (req.answer.content || ''));
           const q2Ans = req.answer.q2 || '';
           const cheerAns = req.answer.cheer || '';
+          const safeReqId = escapeHtml(req.id);
 
           answerHTML = `
             <div class="mt-4 pt-4 border-t border-slate-100">
@@ -1263,14 +1266,14 @@
                     <div>
                       <div class="flex items-center gap-2 flex-wrap">
                         <span class="font-extrabold text-xs sm:text-sm text-emerald-950">
-                          🎉 ${req.mentorName} 선배님의 1:1 멘토링 답변
+                          🎉 ${escapeHtml(req.mentorName)} 선배님의 1:1 멘토링 답변
                         </span>
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                          ${answerDate}
+                          ${escapeHtml(answerDate)}
                         </span>
                       </div>
                       <p class="text-[11px] text-emerald-700 font-medium">
-                        ${req.mentorCompany} · ${req.mentorRole || '현직 선배'}
+                        ${escapeHtml(req.mentorCompany)} · ${escapeHtml(req.mentorRole || '현직 선배')}
                       </p>
                     </div>
                   </div>
@@ -1278,7 +1281,7 @@
                   <div class="flex items-center gap-1.5 ml-auto">
                     <button 
                       type="button"
-                      onclick="openAnswerDetailModal('${req.id}')"
+                      onclick="openAnswerDetailModal('${safeReqId}')"
                       class="px-2.5 py-1.5 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-2xs cursor-pointer"
                       title="큰 화면에서 답변 자세히 보기"
                     >
@@ -1287,17 +1290,17 @@
                     </button>
                     <button 
                       type="button"
-                      onclick="toggleAnswerAccordion('${req.id}')"
+                      onclick="toggleAnswerAccordion('${safeReqId}')"
                       class="px-2.5 py-1.5 bg-emerald-100/80 hover:bg-emerald-200 text-emerald-900 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
                     >
-                      <span id="accordion-text-${req.id}">접기</span>
-                      <i id="accordion-icon-${req.id}" class="fa-solid fa-chevron-up text-[10px]"></i>
+                      <span id="accordion-text-${safeReqId}">접기</span>
+                      <i id="accordion-icon-${safeReqId}" class="fa-solid fa-chevron-up text-[10px]"></i>
                     </button>
                   </div>
                 </div>
 
                 <!-- Answer Content Box (기본 오픈 상태) -->
-                <div id="accordion-content-${req.id}" class="space-y-3 pt-3 border-t border-emerald-200/70">
+                <div id="accordion-content-${safeReqId}" class="space-y-3 pt-3 border-t border-emerald-200/70">
                   
                   <!-- 질문 1 피드백 -->
                   <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-emerald-100 shadow-2xs">
@@ -1306,7 +1309,7 @@
                       <span>질문 1에 대한 선배님의 피드백</span>
                     </div>
                     <div class="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line font-medium pl-1">
-                      ${q1Ans || '답변 내용이 등록되었습니다.'}
+                      ${escapeHtml(q1Ans || '답변 내용이 등록되었습니다.')}
                     </div>
                   </div>
 
@@ -1318,7 +1321,7 @@
                         <span>질문 2에 대한 선배님의 피드백</span>
                       </div>
                       <div class="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line font-medium pl-1">
-                        ${q2Ans}
+                        ${escapeHtml(q2Ans)}
                       </div>
                     </div>
                   ` : ''}
@@ -1331,7 +1334,7 @@
                         <span>선배님의 따뜻한 응원 한마디</span>
                       </div>
                       <div class="text-xs sm:text-sm text-amber-950 leading-relaxed whitespace-pre-line font-semibold pl-1">
-                        ${cheerAns}
+                        ${escapeHtml(cheerAns)}
                       </div>
                     </div>
                   ` : ''}
@@ -1358,10 +1361,10 @@
               <div class="bg-rose-50/80 rounded-xl p-3.5 sm:p-4 border border-rose-200 text-xs sm:text-sm">
                 <div class="flex items-center gap-2 font-bold text-rose-800 mb-1.5">
                   <i class="fa-solid fa-circle-exclamation text-rose-600"></i>
-                  <span>${req.mentorName} 선배님의 정중한 양해 메시지</span>
+                  <span>${escapeHtml(req.mentorName)} 선배님의 정중한 양해 메시지</span>
                 </div>
                 <p class="text-rose-900 leading-relaxed pl-5 font-medium whitespace-pre-line">
-                  ${reasonText}
+                  ${escapeHtml(reasonText)}
                 </p>
               </div>
             </div>
@@ -1371,6 +1374,7 @@
         const mentorObj = MENTORS.find(m => String(m.id) === String(req.mentorId));
         const mentorCompany = req.mentorCompany || (mentorObj ? mentorObj.company : '');
         const mentorAvatar = req.mentorAvatar || (mentorObj ? mentorObj.avatar : COMPANY_LOGOS[mentorCompany] || 'logo.png');
+        const maskedStudentName = req.studentName ? req.studentName.charAt(0) + 'O' + (req.studentName.length > 2 ? req.studentName.slice(2) : '') : '재학생';
 
         return `
           <div class="bg-white rounded-2xl border ${isMyRequest ? 'border-indigo-300 ring-2 ring-indigo-50' : 'border-slate-200'} p-5 sm:p-6 shadow-xs hover:shadow-md transition-all">
@@ -1381,13 +1385,13 @@
                   <i class="fa-solid fa-user-graduate text-slate-500"></i>
                 </span>
                 <span class="font-bold text-slate-900 text-sm sm:text-base">
-                  ${req.department} ${req.grade}
+                  ${escapeHtml(req.department)} ${escapeHtml(req.grade)}
                 </span>
                 <span class="text-xs text-slate-400">
-                  (${req.studentName ? req.studentName.charAt(0) + 'O' + (req.studentName.length > 2 ? req.studentName.slice(2) : '') : '재학생'})
+                  (${escapeHtml(maskedStudentName)})
                 </span>
                 <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                  To. ${req.mentorName || (mentorObj ? mentorObj.name : '동문')} 선배 (${mentorCompany})
+                  To. ${escapeHtml(req.mentorName || (mentorObj ? mentorObj.name : '동문'))} 선배 (${escapeHtml(mentorCompany)})
                 </span>
                 ${isMyRequest ? `
                   <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1 shadow-2xs">
@@ -1398,7 +1402,7 @@
 
               <div class="flex items-center gap-2.5 self-end sm:self-center">
                 ${statusBadge}
-                <span class="text-xs text-slate-400">${req.appliedAt}</span>
+                <span class="text-xs text-slate-400">${escapeHtml(req.appliedAt)}</span>
               </div>
             </div>
 
@@ -1947,19 +1951,13 @@
 
     // Auth & Modal Helpers
     function checkAuth() {
-      const savedUser = localStorage.getItem('yonam_user');
-      if (savedUser) {
-        try {
-          currentUser = JSON.parse(savedUser);
-          if (currentUser && currentUser.role === 'mentor' && (currentUser.id === 1 || currentUser.mentorId === 1 || currentUser.name === '강동현')) {
-            currentUser.name = '양동훈';
-            localStorage.setItem('yonam_user', JSON.stringify(currentUser));
-          }
-          updateAuthUI(currentUser);
-        } catch(e) {
-          currentUser = null;
-        }
+      if (typeof getValidUserSession === 'function') {
+        currentUser = getValidUserSession();
+        updateAuthUI(currentUser);
+        return;
       }
+      currentUser = null;
+      updateAuthUI(null);
     }
 
     let currentLoginRole = 'mentee';
@@ -2127,13 +2125,13 @@
           return;
         }
 
-        if (studentId.length !== 8 || isNaN(studentId)) {
+        if (!/^\d{8}$/.test(studentId)) {
           alert('학번은 8자리 숫자로 입력해 주세요. (예: 20241234)');
           return;
         }
 
-        currentUser = { role: 'mentee', major, studentId, name, grade: '2학년' };
-        localStorage.setItem('yonam_user', JSON.stringify(currentUser));
+        const rawUser = { role: 'mentee', major, studentId, name, grade: '2학년' };
+        currentUser = (typeof saveUserSession === 'function') ? saveUserSession(rawUser) : rawUser;
         if (typeof dbUpsertUser === 'function') dbUpsertUser(currentUser).catch(() => {});
 
         updateAuthUI(currentUser);
@@ -2162,39 +2160,17 @@
         if (submitBtn) submitBtn.disabled = true;
 
         try {
-          let mentorUser = null;
-          if (typeof dbMentorLogin === 'function') {
-            const loginResult = await dbMentorLogin(mentorId, password);
-            mentorUser = loginResult ? loginResult.user : null;
-          } else {
-            const cleanPwd = password.trim().toLowerCase();
-            if (cleanPwd !== 'yonam1234!' && cleanPwd !== 'yonam1234' && cleanPwd !== '1234') {
-              throw new Error('비밀번호가 일치하지 않습니다. 다시 확인해 주세요.');
-            }
+          if (typeof dbMentorLogin !== 'function') {
+            throw new Error('보안 인증 모듈이 로드되지 않았습니다. 페이지를 새로고침 후 다시 시도해 주세요.');
           }
 
+          const loginResult = await dbMentorLogin(mentorId, password);
+          const mentorUser = loginResult ? loginResult.user : null;
           if (!mentorUser) {
-            const mentor = (typeof MENTORS !== 'undefined')
-              ? MENTORS.find(m => m.id === Number(mentorId))
-              : (typeof MENTOR_AUTH_LIST !== 'undefined' ? MENTOR_AUTH_LIST.find(m => m.id === Number(mentorId)) : null);
-
-            mentorUser = {
-              role: 'mentor',
-              id: mentor ? mentor.id : mentorId,
-              mentorId: mentor ? mentor.id : mentorId,
-              name: mentor ? mentor.name : '동문 멘토',
-              company: mentor ? mentor.company : '연암공과대학교',
-              roleTitle: mentor ? mentor.role : '동문 멘토',
-              major: mentor ? (mentor.department || '기계공학과') : '기계공학과',
-              department: mentor ? (mentor.department || '기계공학과') : '기계공학과',
-              studentId: mentor ? (mentor.studentId || '12345678') : '12345678',
-              email: mentor ? (mentor.email || '') : '',
-              avatar: mentor ? (mentor.avatar || 'logo.png') : 'logo.png'
-            };
+            throw new Error('멘토 인증에 실패했습니다. 다시 시도해 주세요.');
           }
 
           currentUser = mentorUser;
-          localStorage.setItem('yonam_user', JSON.stringify(currentUser));
 
           if (passwordInput) passwordInput.value = '';
           updateAuthUI(currentUser);
@@ -2221,7 +2197,8 @@
           try { await dbLogout(); } catch (e) {}
         }
         currentUser = null;
-        localStorage.removeItem('yonam_user');
+        if (typeof clearUserSession === 'function') clearUserSession();
+        else localStorage.removeItem('yonam_user');
         updateAuthUI(null);
         selectedMentorFilter = 'ALL';
         renderMentorFilterChips();

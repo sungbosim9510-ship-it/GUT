@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
   <title>연암공과대학교 커리어 멘토링 - 동문 현직자 멘토 찾기</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -1220,16 +1221,9 @@
     }
 
     function checkLoginStatus() {
-      const savedUser = localStorage.getItem('yonam_user');
-      if (!savedUser) return;
+      currentUser = (typeof getValidUserSession === 'function') ? getValidUserSession() : null;
+      if (!currentUser) return;
       try {
-        currentUser = JSON.parse(savedUser);
-        if (!currentUser) return;
-        if (currentUser.role === 'mentor' && (currentUser.id === 1 || currentUser.mentorId === 1 || currentUser.name === '강동현')) {
-          currentUser.name = '양동훈';
-          localStorage.setItem('yonam_user', JSON.stringify(currentUser));
-        }
-        
         document.getElementById('btn-login-open').classList.add('hidden');
         document.getElementById('logged-in-profile').classList.remove('hidden');
         document.getElementById('logged-in-profile').classList.add('flex');
@@ -1241,7 +1235,7 @@
         } else if (currentUser.role === 'mentor') {
           document.getElementById('user-profile-icon').innerHTML = '<i class="fa-solid fa-user-tie"></i>';
           document.getElementById('user-display-name').textContent = `${currentUser.name} 멘토님`;
-          document.getElementById('user-display-info').textContent = `${currentUser.company || ''} | ${currentUser.email || ''}`;
+          document.getElementById('user-display-info').textContent = `${currentUser.company || ''}`;
         }
       } catch (e) {
         console.error("Login status parse error:", e);
@@ -1262,13 +1256,13 @@
           return;
         }
 
-        if (studentId.length !== 8 || isNaN(studentId)) {
+        if (!/^\d{8}$/.test(studentId)) {
           alert('학번은 8자리 숫자로 입력해 주세요. (예: 20241234)');
           return;
         }
 
-        currentUser = { role: 'mentee', major, studentId, name, grade: '2학년' };
-        localStorage.setItem('yonam_user', JSON.stringify(currentUser));
+        const rawUser = { role: 'mentee', major, studentId, name, grade: '2학년' };
+        currentUser = (typeof saveUserSession === 'function') ? saveUserSession(rawUser) : rawUser;
         if (typeof dbUpsertUser === 'function') dbUpsertUser(currentUser).catch(() => {});
 
         document.getElementById('btn-login-open').classList.add('hidden');
@@ -1300,39 +1294,17 @@
         if (submitBtn) submitBtn.disabled = true;
 
         try {
-          let mentorUser = null;
-          if (typeof dbMentorLogin === 'function') {
-            const loginResult = await dbMentorLogin(mentorId, password);
-            mentorUser = loginResult ? loginResult.user : null;
-          } else {
-            const cleanPwd = password.trim().toLowerCase();
-            if (cleanPwd !== 'yonam1234!' && cleanPwd !== 'yonam1234' && cleanPwd !== '1234') {
-              throw new Error('비밀번호가 일치하지 않습니다. 다시 확인해 주세요.');
-            }
+          if (typeof dbMentorLogin !== 'function') {
+            throw new Error('보안 인증 모듈이 로드되지 않았습니다. 페이지를 새로고침 후 다시 시도해 주세요.');
           }
 
+          const loginResult = await dbMentorLogin(mentorId, password);
+          const mentorUser = loginResult ? loginResult.user : null;
           if (!mentorUser) {
-            const mentor = (typeof MENTORS !== 'undefined')
-              ? MENTORS.find(m => m.id === Number(mentorId))
-              : (typeof MENTOR_AUTH_LIST !== 'undefined' ? MENTOR_AUTH_LIST.find(m => m.id === Number(mentorId)) : null);
-
-            mentorUser = {
-              role: 'mentor',
-              id: mentor ? mentor.id : mentorId,
-              mentorId: mentor ? mentor.id : mentorId,
-              name: mentor ? mentor.name : '동문 멘토',
-              company: mentor ? mentor.company : '연암공과대학교',
-              roleTitle: mentor ? mentor.role : '동문 멘토',
-              major: mentor ? (mentor.department || '기계공학과') : '기계공학과',
-              department: mentor ? (mentor.department || '기계공학과') : '기계공학과',
-              studentId: mentor ? (mentor.studentId || '12345678') : '12345678',
-              email: mentor ? (mentor.email || '') : '',
-              avatar: mentor ? (mentor.avatar || 'logo.png') : 'logo.png'
-            };
+            throw new Error('멘토 인증에 실패했습니다. 다시 시도해 주세요.');
           }
 
           currentUser = mentorUser;
-          localStorage.setItem('yonam_user', JSON.stringify(currentUser));
 
           document.getElementById('btn-login-open').classList.add('hidden');
           document.getElementById('logged-in-profile').classList.remove('hidden');
@@ -1363,7 +1335,8 @@
           try { await dbLogout(); } catch (e) {}
         }
         currentUser = null;
-        localStorage.removeItem('yonam_user');
+        if (typeof clearUserSession === 'function') clearUserSession();
+        else localStorage.removeItem('yonam_user');
         document.getElementById('btn-login-open').classList.remove('hidden');
         document.getElementById('logged-in-profile').classList.add('hidden');
         document.getElementById('logged-in-profile').classList.remove('flex');
